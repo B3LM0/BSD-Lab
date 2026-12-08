@@ -4,8 +4,9 @@ Outil de cryptographie fait en Python pour les TP de BSD. On le complète à cha
 
 - **TP1** : César (avec force brute), substitution, transposition par colonnes, défi « message à trois couches »
 - **TP2** : Vigenère (chiffrer / déchiffrer) et casseur de Vigenère
+- **TP3** : RSA jouet (clés, chiffrer, déchiffrer, casser) et empreintes SHA-256
 
-Tous les algorithmes sont codés à la main, sans bibliothèque de cryptographie.
+Tous les algorithmes sont codés à la main, sans bibliothèque de cryptographie. Seule exception, demandée par le sujet du TP3 : SHA-256 utilise `hashlib`, la bibliothèque standard de Python.
 
 ## Réponses
 
@@ -26,6 +27,14 @@ RIGYJCZQXX  -> retirer Substitution        -> GLACIERSWW
 | Étape 2 · flag casseur (L = 5) | **`BSD{LRKWN}`** |
 | Bonus · longueur inconnue | **`BSD{COGAAI}`**, longueur **6** |
 
+**TP3 · RSA et SHA-256**
+
+| Question | Réponse |
+|---|---|
+| Flag RSA | *à compléter* |
+| Flag casse RSA | *à compléter* |
+| Bonus · mot de passe | *à compléter* |
+
 ## Les fichiers
 
 | Fichier | Contenu |
@@ -33,19 +42,33 @@ RIGYJCZQXX  -> retirer Substitution        -> GLACIERSWW
 | `classiques.py` | TP1 : César, substitution, transposition, défi |
 | `vigenere.py` | TP2 partie A : Vigenère |
 | `casseur.py` | TP2 partie B : casseur de Vigenère + bonus |
-| `gui.py` | interface graphique (un onglet par outil) |
-| `cryptobox.py` | même chose en menu console |
+| `rsa.py` | TP3 partie A : RSA jouet (clés, chiffrer, déchiffrer, casser) |
+| `empreintes.py` | TP3 partie B : SHA-256 (texte, fichier, comparaison, mot de passe) |
+| `app.py` | interface web (Streamlit) : une page par outil |
+| `style.py` | thème et composants visuels de l'interface |
+| `.streamlit/config.toml` | couleurs et polices de l'interface |
+| `cryptobox.py` | menu console (sans interface) |
 | `textes/` | les textes chiffrés du sujet du TP2 |
 
 ## Lancer l'outil
 
 Il faut Python 3.
 
-Interface graphique :
+Interface web :
 ```bash
-pip install customtkinter
-python gui.py
+pip install -r requirements.txt
+streamlit run app.py
 ```
+L'outil s'ouvre dans le navigateur (http://localhost:8501). Chaque page a un bouton « Exemple » qui charge des données de test :
+- **César** : chiffrement avec un curseur pour k, et une force brute qui affiche les 25 clés.
+- **Substitution** : la correspondance A→?, B→?… est affichée, avec un bouton « Clé aléatoire ».
+- **Transposition** : la grille sous le mot-clé est dessinée, avec l'ordre de lecture des colonnes.
+- **Message à 3 couches** : on choisit l'ordre des couches, puis on clique sur la ligne lisible pour voir chaque étape.
+- **Vigenère** : chiffrer et déchiffrer.
+- **Casseur** : un histogramme des lettres de chaque colonne, ou la recherche de la longueur L de 2 à 10.
+- **RSA** : fabriquer les clés à partir de p, q, e, puis chiffrer un mot ou déchiffrer une suite de nombres.
+- **Casser RSA** : à partir de (n, e), affiche p, q, φ, d et le message déchiffré.
+- **SHA-256** : empreinte d'un texte ou d'un fichier, comparaison de deux fichiers, et recherche d'un mot de passe de 4 lettres.
 
 Menu console (rien à installer) :
 ```bash
@@ -56,6 +79,8 @@ Tests des exemples des sujets :
 ```bash
 python classiques.py
 python vigenere.py
+python rsa.py
+python empreintes.py
 ```
 
 ## Comment ça marche
@@ -110,6 +135,24 @@ L = 7  AOOAAWE    4
 ...
 ```
 On garde la plus petite L qui a au moins la moitié des mots du meilleur essai. On prend la plus petite parce que les multiples de la bonne longueur (12, 18…) marchent aussi.
+
+### RSA jouet
+- **Clés** : `n = p × q`, `φ = (p − 1) × (q − 1)`.
+- **Vérifier e** : on teste tous les nombres de 2 à e. Si l'un d'eux divise à la fois e et φ, e n'est pas valide.
+- **Trouver d** : on essaie d = 1, 2, 3… jusqu'à ce que `(e × d) mod φ = 1`.
+- **Puissance modulaire** (sans `pow`) : `r = 1`, puis on répète e fois `r = (r × m) mod n`. On fait le modulo à chaque tour pour que les nombres restent petits.
+- **Chiffrer** : `c = m^e mod n`. **Déchiffrer** : `m = c^d mod n`. Chaque lettre est un nombre (A = 0 … Z = 25) chiffré seul, donc il faut n > 25.
+
+Exemple : p = 5, q = 11, e = 3 donne n = 55, φ = 40, d = 27 (3 × 27 = 81 = 2 × 40 + 1). `BSD` = 1, 18, 3, qui donne 1, 2, 27.
+
+### Casser RSA
+On ne connaît que la clé publique (n, e). On essaie les diviseurs de n (2, 3, 4…) jusqu'à en trouver un : c'est p, et q = n / p. On calcule ensuite φ et d comme pour fabriquer les clés, et on peut déchiffrer. Ça marche parce que n est petit. Avec un vrai RSA, n a des centaines de chiffres et cette recherche prendrait des milliards d'années.
+
+### SHA-256
+- On utilise `hashlib.sha256` (bibliothèque standard, comme demandé par le sujet).
+- Pour un fichier, on le lit par morceaux de 64 Ko pour ne pas tout charger en mémoire.
+- Deux fichiers sont identiques s'ils ont la même empreinte.
+- **Mot de passe** : on essaie les 26⁴ = 456 976 mots de AAAA à ZZZZ (`itertools.product`) et on garde celui qui a la même empreinte. Ça prend moins d'une seconde, ce qui montre qu'un mot de passe court n'est pas sûr, même haché.
 
 ## Limites
 - Le casseur a besoin d'un texte assez long. Sur un texte court, la lettre la plus fréquente d'une colonne n'est pas forcément un E.
